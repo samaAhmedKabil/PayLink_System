@@ -1,0 +1,51 @@
+usecase-beta
+
+actor Customer("Customer")
+actor Agent("Agent")
+actor Admin("Administrator")
+actor SupportEmployee("Support Employee")
+actor ElectroCo("ElectroCo")
+actor AquaCo("AquaCo")
+actor TopUpNet("TopUpNet")
+
+
+Register("Register")
+TopUpWallet("Top up wallet")
+ViewBalance("View wallet balance")
+InquiryBill("Inquire about a bill")
+PayBill("Pay bill")
+ViewHistory("View payment history")
+ManageBillers("Manage billers")
+SearchPayment("Search payment")
+BlockAccount("Block account")
+ProcessInquiry("Provide bill details")
+ProcessPayment("Process payment request")
+SendCallback("Send payment callback")
+
+Customer --> Register
+Customer --> TopUpWallet
+Customer --> ViewBalance
+Customer --> InquiryBill
+Customer --> PayBill
+Customer --> ViewHistory
+
+Agent --> TopUpWallet
+Agent --> ViewBalance
+Agent --> PayBill
+
+Admin --> ManageBillers
+
+SupportEmployee --> SearchPayment
+SupportEmployee --> BlockAccount
+
+ElectroCo --> ProcessInquiry
+ElectroCo --> ProcessPayment
+
+AquaCo --> ProcessInquiry
+AquaCo --> ProcessPayment
+
+TopUpNet --> ProcessPayment
+TopUpNet --> SendCallback
+
+InquiryBill --> ProcessInquiry
+PayBill --> ProcessPayment
