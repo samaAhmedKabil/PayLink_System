@@ -1,0 +1,107 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: paylink-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: paylink
+      POSTGRES_USER: paylink
+      POSTGRES_PASSWORD: paylink-dev-password
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - paylink_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paylink -d paylink"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  electroco:
+    image: paylink-mock-biller:${PAYLINK_TAG:-local}
+    build:
+      context: .
+      dockerfile: mock_billers/Dockerfile
+    container_name: paylink-electroco-mock
+    command: ["uvicorn", "mock_billers.main:app", "--host", "0.0.0.0", "--port", "8101"]
+    environment:
+      BILLER_CODE: ELECTROCO
+      ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:-dev-electroco-secret-change-me}
+    ports: ["8101:8101"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8101/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  aquaco:
+    image: paylink-mock-biller:${PAYLINK_TAG:-local}
+    build:
+      context: .
+      dockerfile: mock_billers/Dockerfile
+    container_name: paylink-aquaco-mock
+    command: ["uvicorn", "mock_billers.main:app", "--host", "0.0.0.0", "--port", "8102"]
+    environment:
+      BILLER_CODE: AQUACO
+      AQUACO_RESPONSE_DELAY_SECONDS: ${AQUACO_RESPONSE_DELAY_SECONDS:-3}
+    ports: ["8102:8102"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8102/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  topupnet:
+    image: paylink-mock-biller:${PAYLINK_TAG:-local}
+    build:
+      context: .
+      dockerfile: mock_billers/Dockerfile
+    container_name: paylink-topupnet-mock
+    command: ["uvicorn", "mock_billers.main:app", "--host", "0.0.0.0", "--port", "8103"]
+    environment:
+      BILLER_CODE: TOPUPNET
+      PAYLINK_CALLBACK_URL: http://api:8000/api/v1/callbacks/topupnet
+      CALLBACK_SHARED_SECRET: ${CALLBACK_SHARED_SECRET:-dev-callback-secret-change-me}
+      TOPUPNET_CALLBACK_DELAY_SECONDS: ${TOPUPNET_CALLBACK_DELAY_SECONDS:-120}
+      TOPUPNET_CALLBACK_TWICE: ${TOPUPNET_CALLBACK_TWICE:-false}
+    ports: ["8103:8103"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8103/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: paylink-api:${PAYLINK_TAG:-local}
+    build: .
+    container_name: paylink-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://paylink:paylink-dev-password@db:5432/paylink
+      CREATE_SCHEMA_ON_STARTUP: "false"
+      ENVIRONMENT: development
+      ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:5173"
+      BILLER_MODE: http
+      ELECTROCO_URL: http://electroco:8101
+      AQUACO_URL: http://aquaco:8102
+      TOPUPNET_URL: http://topupnet:8103
+      ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:-dev-electroco-secret-change-me}
+      CALLBACK_SHARED_SECRET: ${CALLBACK_SHARED_SECRET:-dev-callback-secret-change-me}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-dev-admin-key-change-me}
+      SUPPORT_API_KEY: ${SUPPORT_API_KEY:-dev-support-key-change-me}
+      REQUIRE_API_KEYS: "true"
+      WORKER_POLL_SECONDS: 5
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      electroco: {condition: service_healthy}
+      aquaco: {condition: service_healthy}
+      topupnet: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  paylink_pgdata:
