@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from io import StringIO
 
@@ -56,7 +57,39 @@ class ReconciliationService:
                 matched_payment_id=payment_id, discrepancy=discrepancy,
             ))
 
-    def reconcile(self, biller_code: str, rows: list[dict]) -> dict:
+    @staticmethod
+    def _as_utc(value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    def reconcile(
+        self,
+        biller_code: str,
+        rows: list[dict],
+        *,
+        period_start: datetime | None = None,
+        period_end: datetime | None = None,
+        complete: bool = False,
+    ) -> dict:
+        """Reconcile explicit settlement rows.
+
+        Missing-payment conclusions are only safe when the caller identifies a
+        bounded settlement period and confirms that the uploaded file is complete.
+        Without that declaration, explicit rows are matched, but unlisted Unknown
+        payments remain held and completed payments are not reported missing.
+        ``period_end`` is exclusive.
+        """
+        period_start = self._as_utc(period_start)
+        period_end = self._as_utc(period_end)
+        if (period_start is None) != (period_end is None):
+            raise ValidationError("Both period_start and period_end must be supplied together")
+        if period_start is not None and period_end is not None and period_start >= period_end:
+            raise ValidationError("period_end must be later than period_start")
+        if complete and period_start is None:
+            raise ValidationError("A complete settlement requires period_start and period_end")
         biller = self.db.scalar(select(Biller).where(Biller.code == biller_code.upper()))
         if not biller:
             raise NotFoundError("Unknown biller code")
@@ -102,8 +135,12 @@ class ReconciliationService:
             if not payment:
                 discrepancy = "Settlement entry has no matching PayLink payment"
             else:
-                represented_payment_ids.add(payment.id)
-                if Decimal(payment.amount) != amount:
+                payment_created_at = self._as_utc(payment.created_at)
+                if period_start and period_end and not (period_start <= payment_created_at < period_end):
+                    discrepancy = "Matched payment is outside the declared settlement period"
+                else:
+                    represented_payment_ids.add(payment.id)
+                if discrepancy is None and Decimal(payment.amount) != amount:
                     discrepancy = f"Amount mismatch: PayLink={payment.amount}, settlement={amount}"
                 elif status == "paid" and payment.status in {"Failed", "Refunded", "Rejected"}:
                     discrepancy = f"Settlement says paid but PayLink status is {payment.status}"
@@ -132,43 +169,54 @@ class ReconciliationService:
             else:
                 matched += 1
 
-        # The uploaded file is treated as the complete settlement for this biller
-        # and period. An Unknown PayLink payment not represented in it is therefore
-        # confirmed absent and its hold can safely be released.
-        unknown_payments = list(self.db.scalars(select(Payment).where(
-            Payment.biller_id == biller.id,
-            Payment.status == "Unknown",
-        )).all())
-        for payment in unknown_payments:
-            if payment.id in represented_payment_ids:
-                continue
-            payment_service.resolve_unknown_payment(
-                payment.id, "refused", "Payment was absent from the authoritative settlement file"
-            )
-            resolved_unknown_failed += 1
-            discrepancies.append({
-                "external_reference": payment.external_reference or payment.reference,
-                "reason": "Unknown payment was absent from the settlement file; held funds released",
-            })
+        missing: list[Payment] = []
+        unknown_not_resolved = 0
+        if complete:
+            # Absence is meaningful only within the declared, complete settlement
+            # period. Unknown payments outside that period are deliberately untouched.
+            unknown_payments = list(self.db.scalars(select(Payment).where(
+                Payment.biller_id == biller.id,
+                Payment.status == "Unknown",
+                Payment.created_at >= period_start,
+                Payment.created_at < period_end,
+            )).all())
+            for payment in unknown_payments:
+                if payment.id in represented_payment_ids:
+                    continue
+                payment_service.resolve_unknown_payment(
+                    payment.id, "refused", "Payment was absent from the authoritative complete settlement file"
+                )
+                resolved_unknown_failed += 1
+                discrepancies.append({
+                    "external_reference": payment.external_reference or payment.reference,
+                    "reason": "Unknown payment was absent from the complete settlement period; held funds released",
+                })
 
-        # Flag completed PayLink payments that the biller omitted from its file.
-        completed = list(self.db.scalars(select(Payment).where(
-            Payment.biller_id == biller.id,
-            Payment.status == "Completed",
-            Payment.external_reference.is_not(None),
-        )).all())
-        missing = [
-            payment for payment in completed
-            if payment.external_reference not in settlement_keys
-            and payment.reference not in settlement_keys
-        ]
-        for payment in missing:
-            reason = "Completed PayLink payment is missing from the biller settlement file"
-            discrepancies.append({"external_reference": payment.external_reference, "reason": reason})
-            self._upsert_settlement_record(
-                biller.code, str(payment.external_reference), Decimal(payment.amount),
-                "missing", payment.id, reason,
-            )
+            # Flag completed PayLink payments in this period that the biller omitted.
+            completed = list(self.db.scalars(select(Payment).where(
+                Payment.biller_id == biller.id,
+                Payment.status == "Completed",
+                Payment.created_at >= period_start,
+                Payment.created_at < period_end,
+                Payment.external_reference.is_not(None),
+            )).all())
+            missing = [
+                payment for payment in completed
+                if payment.external_reference not in settlement_keys
+                and payment.reference not in settlement_keys
+            ]
+            for payment in missing:
+                reason = "Completed PayLink payment is missing from the complete settlement file"
+                discrepancies.append({"external_reference": payment.external_reference, "reason": reason})
+                self._upsert_settlement_record(
+                    biller.code, str(payment.external_reference), Decimal(payment.amount),
+                    "missing", payment.id, reason,
+                )
+        else:
+            unknown_not_resolved = len(self.db.scalars(select(Payment.id).where(
+                Payment.biller_id == biller.id,
+                Payment.status == "Unknown",
+            )).all())
 
         self.db.commit()
         return {
@@ -178,17 +226,29 @@ class ReconciliationService:
             "missing_from_settlement": len(missing),
             "unknown_resolved_completed": resolved_unknown_completed,
             "unknown_resolved_failed": resolved_unknown_failed,
+            "unknown_left_held_pending_complete_settlement": unknown_not_resolved,
+            "complete_settlement": complete,
+            "period_start": period_start.isoformat() if period_start else None,
+            "period_end_exclusive": period_end.isoformat() if period_end else None,
             "discrepancies": discrepancies,
         }
 
-    def reconcile_csv(self, biller_code: str, content: str) -> dict:
+    def reconcile_csv(
+        self, biller_code: str, content: str, *,
+        period_start: datetime | None = None,
+        period_end: datetime | None = None,
+        complete: bool = False,
+    ) -> dict:
         reader = csv.DictReader(StringIO(content))
         fields = set(reader.fieldnames or [])
         if "amount" not in fields or not ({"external_reference", "payment_reference", "reference"} & fields):
             raise ValidationError(
                 "CSV must contain amount and either external_reference or payment_reference columns"
             )
-        return self.reconcile(biller_code, list(reader))
+        return self.reconcile(
+            biller_code, list(reader), period_start=period_start,
+            period_end=period_end, complete=complete,
+        )
 
 
 class ReconciliationEventConsumer:

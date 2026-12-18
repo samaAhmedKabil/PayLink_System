@@ -17,7 +17,7 @@ PayLink is a coursework bill-payment and wallet backend. Customers can inquire a
 - Biller status re-query schedule for Unknown payments: first check after 1 minute, then 5 and 15 minutes; unresolved payments wait for reconciliation and remain held.
 - SMS/email/push notification simulation with an initial delivery attempt and three retries per channel; failed records are marked undelivered.
 - In-process Observer/Event Bus with PostgreSQL outbox persistence and replay of pending events after restart.
-- CSV settlement reconciliation and daily totals report; authoritative settlement rows can resolve Unknown payments to Completed or fail/refund Unknown payments absent from a complete settlement file.
+- CSV settlement reconciliation and daily totals report. Unknown payments can be resolved from explicit authoritative rows; unlisted Unknown payments are failed/refunded only when the caller marks a settlement complete and provides an explicit UTC period (`period_start` inclusive, `period_end` exclusive). Incomplete files never imply absence, and payments outside the declared period remain untouched.
 - Administration/support API-key guards, callback shared-secret validation, and audit records for money movements and administrative actions.
 - ElectroCo API v2 conversion from EGP to piasters and HMAC request signing isolated in the ElectroCo adapter.
 - More than 20 REST API operations documented automatically by FastAPI OpenAPI.
@@ -128,7 +128,7 @@ Use Swagger UI at <http://localhost:8000/docs>:
 
 ### Mock behavior for test scenarios
 
-- **ElectroCo:** ordinary requests are paid; an identifier containing `FAIL` is refused; one containing `TIMEOUT` (but not `TIMEOUT_UNKNOWN`) responds after 12 seconds so the client times out and a later status query can confirm; `TIMEOUT_UNKNOWN` remains unknown. The mock API v2 expects `meter_ref`, `amount_piasters`, `request_id`, and an HMAC signature.
+- **ElectroCo:** ordinary requests are paid; an identifier containing `FAIL` is refused; one containing `TIMEOUT` (but not `TIMEOUT_UNKNOWN`) responds after 12 seconds so the client times out and a later status query can confirm; `TIMEOUT_UNKNOWN` remains unknown. Every API v2 request (inquiry, payment, and status query) carries `X-Request-Timestamp` and `X-Request-Signature`. The mock contract signs `timestamp + newline + HTTP method + newline + request path + newline + exact request body` using HMAC-SHA256. Payment payloads contain `meter_ref`, `amount_piasters`, and `request_id`; inquiries contain `meter_ref` and a unique `request_id`. The mock rejects missing, invalid, or older-than-five-minutes signatures.
 - **AquaCo:** responds with XML and normally waits three seconds (configurable). It returns a 120.00 EGP bill and refuses payment amounts above the bill. An account identifier containing `FAIL` is refused; one containing `TIMEOUT` simulates a delay beyond the API timeout.
 - **TopUpNet:** returns HTTP 202 `accepted` and posts a callback after `TOPUPNET_CALLBACK_DELAY_SECONDS` (default 120 seconds). Set this to `5` for a faster demo. Set `TOPUPNET_CALLBACK_TWICE=true` to simulate duplicate callback delivery.
 - **NetCo:** batch-only catalog placeholder. The brief describes NetCo as optional; a full daily CSV provider integration is not included in the three required live mock services.
@@ -138,6 +138,7 @@ Use Swagger UI at <http://localhost:8000/docs>:
 - `/api/v1/admin/*`, `/api/v1/admin/fees/*`, `/api/v1/reports/*` require `X-API-Key: <ADMIN_API_KEY>`.
 - `/api/v1/support/*` and `/api/v1/reconciliation/*` require `X-API-Key: <SUPPORT_API_KEY>`.
 - `/api/v1/callbacks/topupnet` requires `X-Callback-Secret: <CALLBACK_SHARED_SECRET>`.
+- `POST /api/v1/reconciliation/run` accepts `period_start`, `period_end`, and `complete`. Use ISO-8601 UTC timestamps (for example `2026-12-18T00:00:00Z`). `period_end` is exclusive. `complete=true` requires both bounds and permits unlisted payments inside that period to be treated as absent. Without `complete=true`, unlisted Unknown payments remain held. The CSV upload endpoint accepts the same period parameters as query arguments.
 - The customer endpoints in this coursework backend are demonstration endpoints and do not yet implement a customer password/login/token identity system. Do not expose the service publicly or treat an arbitrary `customer_id` as authenticated identity. Add a real identity provider/authentication mechanism before production use.
 - Development secrets in `.env.example` and Compose defaults are placeholders. Use unique random secrets in any shared environment. Never commit `.env`.
 - The SMS, email and push providers are console simulations. The notification service interface is designed so real providers or failure-injection test doubles can be added, but no external messaging credentials are included.
@@ -192,7 +193,30 @@ The suite includes tests for idempotency, timeouts/Unknown holds, biller refusal
 
 The PostgreSQL concurrency test is skipped unless `TEST_DATABASE_URL` is set to a dedicated PostgreSQL test database. **It drops and recreates all tables in that database. Never point it at a database containing data you need.** GitHub Actions provides a disposable PostgreSQL service for this test.
 
-Latest validation performed while preparing this repository: **42 tests passed, 1 PostgreSQL-only test skipped; coverage across `app/domain` plus `app/application/services` was 79%**. An end-to-end local FastAPI smoke test passed using SQLite and in-process biller adapters. A separate-process HTTP integration smoke test passed against three running mock biller services: ElectroCo API v2 (piaster conversion and HMAC signature), AquaCo SOAP-style XML, and TopUpNet asynchronous callback. A live timeout check against the 12-second ElectroCo mock confirmed the 10-second client timeout produces `Unknown` and leaves 352.50 EGP held. Alembic migrations were run against SQLite successfully. Docker and real PostgreSQL were not available in that environment, so run the Compose and CI checks yourself. A passing SQLite test run is not evidence that the PostgreSQL deployment or concurrency test passed.
+Validation performed for the current source package on **2026-12-18**:
+
+- `pytest -q`: **48 passed, 1 skipped**. The skipped test is the PostgreSQL-only concurrent wallet test, which requires `TEST_DATABASE_URL` to point to a disposable PostgreSQL database.
+- Coverage across `app/domain` plus `app/application/services`: **79%** using the command above.
+- New regression tests cover HMAC signing on ElectroCo inquiry, payment and status requests; rejection of unsigned mock requests; settlement-period boundaries; and an actual payment through a newly registered biller.
+- The suite was run with the repository's SQLite test fixture. Docker, a live PostgreSQL server, the PostgreSQL concurrency test, Ruff, GitHub Actions, and the 100-payments/second target were **not executed in this environment**. Treat them as pending external verification, not as passed.
+
+These test results are reproducible package-preparation evidence, not a substitute for the team's clean-clone, PostgreSQL, Docker Compose and GitHub Actions runs. Record those results in `docs/QUALITY_AND_TEST_MATRIX.md` after execution.
+
+### Reconciliation period safety
+
+To reconcile an authoritative complete settlement for a period, pass explicit UTC bounds and set `complete` to `true`:
+
+```json
+{
+  "biller_code": "ELECTROCO",
+  "period_start": "2026-12-18T00:00:00Z",
+  "period_end": "2026-12-19T00:00:00Z",
+  "complete": true,
+  "rows": []
+}
+```
+
+`period_start` is inclusive and `period_end` is exclusive. Only Unknown and Completed payments created within that period can be resolved/flagged as absent. An incomplete file must use `complete: false` (the default); entries present in the file can still be matched, but an unlisted Unknown payment remains held. The CSV upload endpoint receives `period_start`, `period_end`, and `complete` as query parameters.
 
 ## 9. Performance test
 
@@ -237,3 +261,23 @@ Do not rely on `Base.metadata.create_all` for shared or submitted environments; 
 - `.github/workflows/ci.yml` compiles, lints, tests with a PostgreSQL service, checks domain coverage, migrates the database, builds the images, starts Compose, and runs `scripts/smoke_test.py`.
 - The `deploy-local-on-main` job uses a **self-hosted GitHub Actions runner** with Docker installed. Configure that runner on the machine where local deployment is required. Without a configured self-hosted runner, that deployment job cannot run.
 - `scripts/deploy-local.sh` deploys and checks health; `scripts/rollback-local.sh` restores the previously recorded image tag.
+
+## 12. Documentation to complete before submitting
+
+- `docs/adr/`: architecture decisions. Confirm that statuses and consequences still match the final code.
+- `docs/prompt-log.md`: prepared draft. Replace examples/placeholders with actual prompts, tools, dates, outputs, and genuine accepted/fixed/rejected verdicts. Do not submit illustrative entries as actual history.
+- `docs/PATTERN_CATALOGUE.md`: pattern mapping and required evidence for each pattern. Add the real before/after code excerpts and the team's actual AI refactoring prompts and critiques.
+- `docs/TDD_EVIDENCE_TEMPLATE.md`: insert real commit SHAs proving failing test -> implementation -> refactor for at least three features. Do not fabricate commit history.
+- `docs/QUALITY_AND_TEST_MATRIX.md`: insert actual PostgreSQL, Docker, load, coverage and failure-test evidence from your environment.
+- `docs/DEPLOYMENT_COMPARISON.md`: qualitative comparison; insert provider-specific estimates from current quotes if your instructor expects monetary estimates.
+- `docs/DEMO_SCRIPT.md`: suggested eight-minute demonstration sequence.
+
+## 13. Scope limitations to state honestly
+
+- Customer registration and wallet/payment routes are coursework demo endpoints; customer identity authentication is not implemented.
+- SMS, email and push delivery use a console provider simulation, not live external messaging gateways.
+- Mock biller transaction state is held in mock-server process memory; restarting a mock container clears its demo transactions.
+- NetCo's daily CSV service is optional in the brief and remains a catalog/batch placeholder rather than a fully runnable external mock service.
+- Actual Docker Compose startup, PostgreSQL concurrency, GitHub Actions, self-hosted deployment, and the 100 TPS target must be verified in the team's environment.
+
+For the detailed package map, see `docs/APP_CODE_MAP.md`. Before submission, review `docs/SUBMISSION_READINESS.md` for verified results and outstanding environment/evidence tasks.

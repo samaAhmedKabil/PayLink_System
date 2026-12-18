@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from pydantic import BaseModel, Field
 from app.api.schemas.common import ORMModel
@@ -46,3 +47,6 @@ class SettlementRow(BaseModel):
 class ReconciliationRequest(BaseModel):
     biller_code: str
     rows: list[SettlementRow]
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    complete: bool = False

@@ -1,231 +1,137 @@
-# PayLink — AI Prompt Log
+# PayLink AI Prompt Log
 
-> **Submission note — verify this log before submitting.** This file is a structured draft based on the PayLink Student Brief. The prompts and example critiques below are proposed entries, not proof that these exact prompts were sent or that an AI tool returned the described answers. Replace every bracketed field, retain only interactions that actually occurred, and update each answer summary and verdict to match the team's real AI interaction and review. Do not report an AI suggestion as rejected or fixed unless the team actually evaluated and rejected or changed it.
+**Project:** PayLink utility bill-payment and digital-wallet backend  
+**Repository:** `samaAhmedKabil/PayLink_System`  
+**Confirmed stack:** Python FastAPI, PostgreSQL, Layered Monolith, in-process Event Bus  
+**AI tool/model visible in this conversation:** ChatGPT / GPT-6  
+**Author field:** The conversation account did not identify which of the three team members authored each request. Replace `Team member — confirm name` with the actual student who made/reviewed the interaction.
 
-## Project and logging rules
+> **Integrity note:** Entries P2-01 through P2-05 record prompts and review outcomes that are visible in this conversation. Do not claim that a different teammate wrote them. Phase 1 entries are deliberately not fabricated: the earlier project history does not provide a verifiable transcript of five Phase 1 prompt interactions or the two initial wrong answers. Add those from the team's actual November prompt history if available. The brief requires five Phase 1 entries, including two improved prompts, and at least five new Phase 2 entries with at least five AI suggestions fixed/rejected.
 
-- **Project:** PayLink — utility bill payment and digital wallet backend.
-- **Repository location:** `/docs/prompt-log.md`.
-- **Team members:** `[Member 1 name]`, `[Member 2 name]`, `[Member 3 name]`.
-- **Technology stack:** `[Chosen language/framework]`, `[database]`, `[test framework]`.
-- **AI tool(s) used:** `[Enter the actual tool and model for each entry]`.
+## Required fields
 
-For every entry, record the actual date, author, project stage, tool/model, prompt, short summary of the response, and a reasoned verdict: **Accepted**, **Fixed**, or **Rejected**. Prompts should state the role, project context, constraints, and desired output format. The team must understand and test any AI-assisted work before committing it. If AI generated more than half of a change, identify the AI tool in the corresponding commit message. A teammate must review every pull request. Never provide passwords, real personal data, or another team's code to an AI tool.
+Each entry includes date, author, stage, tool/model, exact user prompt where available, short answer summary, verdict, and reason. Use the verdicts **Accepted**, **Fixed**, or **Rejected**. Keep the actual prompt/answer history and do not convert examples into claimed historical use.
 
 ---
 
 # Phase 1 — Requirements, design and DevOps foundation
 
-The Phase 1 log must contain at least five entries. At least two entries must show that an initial AI answer was incorrect or incomplete and that the prompt was improved to obtain a more useful answer. The first two entries below are drafted to document that process; complete them only if they reflect what actually happened.
+## P1-01 through P1-05 — Historical entries to complete from the team's actual Phase 1 records
 
-## P1-01 — User stories and acceptance criteria
+The prior generated draft contained example prompts but did not prove that they were sent. To keep this log truthful, use the table below to transcribe five real Phase 1 interactions from the team's chat history. At least two rows must include the original prompt, the initial incorrect/incomplete answer, the improved prompt, and the corrected answer. If those records cannot be recovered, ask the instructor how to document the missing historical evidence rather than inventing it.
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Requirements
-- **Tool and model:** `[Actual AI tool and model]`
-- **Initial prompt:**
-
-  > Act as a business analyst. Review the PayLink project brief and list user stories for the system. Include acceptance criteria.
-
-- **Initial answer summary / issue found:**
-
-  `[Describe the actual first answer. Example of an issue to check: the answer may have listed features but not expressed acceptance criteria consistently as Given/When/Then, or may have omitted one or more mandatory FR-1 to FR-28 requirements. Do not claim this happened unless it did.]`
-
-- **Improved prompt:**
-
-  > Act as a business analyst working only from the supplied PayLink Student Brief. Produce at least 25 user stories and preserve every functional requirement marked Must. Map each story to its FR identifier and priority (Must, Should, or Could). For every story, write testable acceptance criteria using separate Given, When, and Then statements. Do not invent features or change the stated business rules. Identify any requirement that is ambiguous instead of silently making an assumption. Return the result as numbered plain text with a requirements traceability table.
-
-- **Answer summary:** `[Summarize the actual response and state which stories/criteria were retained or changed.]`
-- **Verdict:** `[Fixed / Accepted / Rejected — choose the truthful result]`
-- **Reason:** `[Explain what the improved prompt corrected and how the team checked coverage against the brief.]`
-
-## P1-02 — Wallet and ledger data model
-
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Design — domain model / ER diagram
-- **Tool and model:** `[Actual AI tool and model]`
-- **Initial prompt:**
-
-  > Suggest the database entities needed for a digital wallet and bill-payment application.
-
-- **Initial answer summary / issue found:**
-
-  `[Describe the actual first answer. Example of an issue to check: it may have represented the wallet using one directly overwritten balance and omitted the held balance or ledger-based calculation. Do not claim this happened unless it did.]`
-
-- **Improved prompt:**
-
-  > Act as a data architect. Use the PayLink brief as the source of truth. Propose a relational ER model with at least 10 tables. The wallet must support available and held balances. Every money movement must create a ledger entry, and balances must be derived from ledger entries rather than directly overwritten. Include customers, agents, wallets, ledger entries, billers, services, payments, fees, commissions, notifications, and audit records where appropriate. Show primary keys, foreign keys, cardinalities, and the purpose of each table. Do not add unsupported business rules. Return a clear entity-and-relationship specification that can be converted into an ER diagram.
-
-- **Answer summary:** `[Summarize the actual proposed model and the team's review of it.]`
-- **Verdict:** `[Fixed / Accepted / Rejected — choose the truthful result]`
-- **Reason:** `[Explain how the model was checked against the ledger, held-funds, audit and 10-table requirements.]`
-
-## P1-03 — Payment sequence diagram
-
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Design — sequence diagram
-- **Tool and model:** `[Actual AI tool and model]`
-- **Prompt:**
-
-  > Act as a software architect. Based only on the PayLink brief, describe the sequence of interactions for a customer paying a bill. Include the customer/API, payment processing, fraud checks, fee calculation, wallet hold, biller adapter, biller response, ledger/audit recording, and customer notification. Show the successful response path and the failed or timed-out response paths separately. Ensure funds are held before contacting the biller. A timeout must lead to Unknown, with funds remaining held. Return ordered participants and messages suitable for a Mermaid or PlantUML sequence diagram. Do not invent endpoints or implementation details.
-
-- **Answer summary:** `[Summarize the actual sequence returned and the changes made after reviewing it.]`
-- **Verdict:** `[Accepted / Fixed / Rejected]`
-- **Reason:** `[Explain how the sequence was checked against section 2.2 and the payment lifecycle in section 2.5.]`
-
-## P1-04 — Payment lifecycle state diagram
-
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Design — state diagram
-- **Tool and model:** `[Actual AI tool and model]`
-- **Prompt:**
-
-  > Act as a software designer. Convert the exact PayLink payment lifecycle in section 2.5 into a state diagram. Include Initiated, FundsHeld, SentToBiller, Completed, Failed, Unknown, Rejected, and Refunded. Include only the transitions stated in the brief: Initiated to FundsHeld or Rejected; FundsHeld to SentToBiller; SentToBiller to Completed, Failed, or Unknown; Unknown to Completed or Failed; and Failed to Refunded when the hold is released. Mark Completed, Rejected, and Refunded as final states. Add a note that an Unknown payment is not automatically refunded and its funds remain held. Return Mermaid stateDiagram-v2 syntax and a transition table for verification.
-
-- **Answer summary:** `[Summarize the actual diagram and any corrections made.]`
-- **Verdict:** `[Accepted / Fixed / Rejected]`
-- **Reason:** `[Explain how every transition was checked against section 2.5.]`
-
-## P1-05 — Docker and initial CI workflow
-
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** DevOps foundation
-- **Tool and model:** `[Actual AI tool and model]`
-- **Prompt:**
-
-  > Act as a DevOps engineer. For our selected PayLink stack `[insert actual framework, language and database]`, outline a minimal development Dockerfile, docker-compose configuration for an initially empty application and relational database, and a GitHub Actions workflow. The workflow must run on every push, build the application, run linting, and execute at least one test. Do not include real credentials; use environment-variable placeholders. Explain how a teammate can clone the repository and verify the stack with `docker compose up`. Return separate file outlines and a verification checklist, not an untested claim that the configuration works.
-
-- **Answer summary:** `[Summarize the actual files or guidance returned.]`
-- **Verdict:** `[Accepted / Fixed / Rejected]`
-- **Reason:** `[Record what was tested from a clean clone and what had to be changed.]`
+| ID | Date | Author | Stage | Tool / model | Prompt and initial answer | Improved prompt (at least two rows) | Summary | Verdict and evidence |
+|---|---|---|---|---|---|---|---|---|
+| P1-01 | `[actual date]` | `[actual member]` | Requirements | `[actual tool/model]` | `[paste actual prompt and first answer summary]` | `[paste improved prompt if applicable]` | `[actual summary]` | `[actual verdict + requirement/story review]` |
+| P1-02 | `[actual date]` | `[actual member]` | Domain/ER design | `[actual tool/model]` | `[paste actual prompt and first answer summary]` | `[paste improved prompt if applicable]` | `[actual summary]` | `[actual verdict + ER review]` |
+| P1-03 | `[actual date]` | `[actual member]` | Sequence diagrams | `[actual tool/model]` | `[paste actual prompt]` | — | `[actual summary]` | `[actual verdict + corrected diagram]` |
+| P1-04 | `[actual date]` | `[actual member]` | Payment state diagram | `[actual tool/model]` | `[paste actual prompt]` | — | `[actual summary]` | `[actual verdict + transition verification]` |
+| P1-05 | `[actual date]` | `[actual member]` | Docker / CI | `[actual tool/model]` | `[paste actual prompt]` | — | `[actual summary]` | `[actual verdict + clean-clone/CI run]` |
 
 ---
 
-# Phase 2 — Complete system, tests, patterns, architecture and deployment
+# Phase 2 — Implementation, testing, refactoring and final delivery
 
-The Phase 2 log must contain at least five new entries. The brief specifically requires at least five AI suggestions to be **rejected or fixed**, with the reason. The entries below provide candidate prompts and review points. Complete them using the team's actual prompts, outputs, tests and decisions; do not leave the example critique as though it were a verified AI response.
+The entries below use exact user requests visible in this conversation. The answer summaries describe work generated or reviewed in this conversation. The fixed/rejected findings should be retained only after the responsible team member confirms that the corresponding changes are present in the final repository branch.
 
-## P2-01 — Biller Adapter and Factory design
+## P2-01 — Generate the layered application structure
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / Design patterns — Adapter and Factory
-- **Tool and model:** `[Actual AI tool and model]`
+- **Date:** 2026-12-18
+- **Author:** Team member — confirm name
+- **Stage:** Implementation / architecture scaffolding
+- **Tool and model:** ChatGPT / GPT-6
 - **Prompt:**
 
-  > Act as a senior backend engineer. Review our PayLink biller-integration requirements. ElectroCo uses REST/JSON with immediate confirmation; AquaCo uses SOAP-style XML over HTTP and has different field names and error codes; TopUpNet uses REST/JSON with an asynchronous callback. Propose a common biller interface and explain how Adapter and Factory can isolate each provider's protocol from Payment Processing. Keep provider-specific field mapping, amount conversion, error translation, timeout handling, and callback details inside the relevant integration. Return an interface outline, adapter responsibilities, a factory responsibility, and test cases. Do not put provider-specific conditionals in the payment orchestration module.
+  > well, generate all files in all directories in the app sub directory and tell me how to run them and clarify what each file should be doing in each directory
 
-- **AI answer summary:** `[Summarize the actual suggested design.]`
-- **Suggestion rejected or fixed:** `[Describe the actual suggestion that was rejected or modified. Review carefully for any design that puts provider-specific protocol logic or a large biller switch statement in Payment Processing.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Explain why the final design better isolates protocols. Reference the tests or commit that verifies it.]`
+- **Answer summary:** An initial FastAPI Layered Monolith starter was produced with API, domain, application, core, and infrastructure areas, database models, adapters, services, event bus, and run instructions.
+- **Suggestion fixed/rejected:** The generated starter was treated as a scaffold rather than as verified complete delivery. Subsequent review identified missing operational evidence and code-level gaps; the README was revised to distinguish code presence from Docker/PostgreSQL/CI verification.
+- **Verdict:** **Fixed** — documentation now states which checks have and have not run.
+- **Evidence:** `README.md`, `docs/APP_CODE_MAP.md`, `docs/SUBMISSION_READINESS.md`.
 
-## P2-02 — Fee Strategy rules
+## P2-02 — Complete the missing implementation
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / Design patterns — Strategy
-- **Tool and model:** `[Actual AI tool and model]`
+- **Date:** 2026-12-18
+- **Author:** Team member — confirm name
+- **Stage:** Implementation / hard-case coverage
+- **Tool and model:** ChatGPT / GPT-6
 - **Prompt:**
 
-  > Act as a backend engineer implementing PayLink fee calculation. Design interchangeable fee strategies for electricity, water, mobile top-up, and internet. Preserve the exact rules: electricity and water have a fixed 2.50 EGP fee; mobile top-up is 1.5% with a minimum of 1 EGP; internet costs 2 EGP up to and including 200 EGP and 4 EGP above 200 EGP. A configured promotion can make the fee zero for one selected biller within a start/end date range. Use exact decimal arithmetic, not floating point. Return the strategy responsibilities, boundary cases, and unit-test cases. Do not invent rounding rules that are absent from the brief; flag any unresolved rounding detail.
+  > well implement What remains to be a complete submission-ready implementation
 
-- **AI answer summary:** `[Summarize the actual suggestion.]`
-- **Suggestion rejected or fixed:** `[For example, record if an answer omitted the mobile minimum, used the wrong internet boundary, ignored promotion dates, or used floating-point arithmetic — only if that actually occurred.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Explain the corrected rule and tests for 200 EGP, values above 200 EGP, the 1 EGP minimum, and promotion boundaries.]`
+- **Answer summary:** The generated implementation was extended with biller mocks, adapters, retry/callback handling, notifications, reconciliation, outbox/event handling, and tests.
+- **Suggestion fixed/rejected:** The first generated implementation's reconciliation behavior could treat a missing Unknown payment as absent without a settlement period. That was unsafe for partial or date-scoped settlement files.
+- **Verdict:** **Fixed** — reconciliation now requires an explicit period and completeness signal before resolving absent Unknown payments by absence.
+- **Evidence:** `app/application/services/reconciliation_service.py`, `app/api/schemas/payments.py`, `app/api/routes/reconciliation.py`, `tests/hard_cases/test_required_hard_cases.py`, ADR-006.
 
-## P2-03 — Payment State pattern and legal transitions
+## P2-03 — Verify payment behavior
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / Design patterns — State
-- **Tool and model:** `[Actual AI tool and model]`
+- **Date:** 2026-12-18
+- **Author:** Team member — confirm name
+- **Stage:** Testing / quality assurance
+- **Tool and model:** ChatGPT / GPT-6
 - **Prompt:**
 
-  > Act as a software designer. Help review our PayLink payment State pattern against the lifecycle in section 2.5 of the brief. The legal transitions are: Initiated → FundsHeld or Rejected; FundsHeld → SentToBiller; SentToBiller → Completed, Failed, or Unknown; Unknown → Completed or Failed; Failed → Refunded when the hold is released. Completed, Rejected, and Refunded are final. An Unknown payment must keep its funds held and must not be automatically refunded. Identify invalid transitions and propose tests for them. Do not add transitions that are not in the brief.
+  > how to test its behavior is correct
 
-- **AI answer summary:** `[Summarize the actual response.]`
-- **Suggestion rejected or fixed:** `[Describe any actual invalid transition, missing state, incorrect final-state behavior, or incorrect refund suggestion.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Reference the transition tests and the state diagram.]`
+- **Answer summary:** A verification process was outlined for startup health, automated tests, manual Swagger walkthrough, eight hard cases, PostgreSQL concurrency, coverage, lint, and load testing.
+- **Suggestion fixed/rejected:** The previously displayed test snapshot said 42 passed / 1 skipped. After additional regression tests were added, that stale count was no longer accurate.
+- **Verdict:** **Fixed** — the test suite was rerun and this repository snapshot records 48 passed / 1 PostgreSQL-only test skipped, with 79% coverage for the specified combined source scope.
+- **Evidence:** `docs/QUALITY_AND_TEST_MATRIX.md`; terminal output from the 2026-12-18 test run should be attached by the team if required.
 
-## P2-04 — Idempotency and duplicate payment protection
+## P2-04 — Generate final submission documentation
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / Payment correctness
-- **Tool and model:** `[Actual AI tool and model]`
+- **Date:** 2026-12-18
+- **Author:** Team member — confirm name
+- **Stage:** Documentation / submission
+- **Tool and model:** ChatGPT / GPT-6
 - **Prompt:**
 
-  > Act as a backend engineer reviewing idempotent payment processing. In PayLink, a repeated request with the same idempotency key must return the original payment result and must not create a second charge, second biller payment, or duplicate ledger movement. Propose a safe approach that considers concurrent requests, persistence, transaction boundaries, and a database uniqueness constraint. Explain how the existing result is returned for a duplicate key. Include automated tests for sequential duplicates and simultaneous duplicate requests. Do not claim that an in-memory check alone is safe for multiple application instances.
+  > finally generate the remaining submission documents
 
-- **AI answer summary:** `[Summarize the actual response.]`
-- **Suggestion rejected or fixed:** `[Describe any actual suggestion that did not handle concurrent requests, persisted keys, or original-result retrieval.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Record the duplicate-request test results and the resulting database/application changes.]`
+- **Answer summary:** Initial report outline, deployment comparison, demo script, TDD evidence template, pattern catalogue, prompt log, readiness checklist, and test matrix were generated.
+- **Suggestion fixed/rejected:** The initial documentation set was an outline/template, not a completed factual final report. It lacked current verification evidence and left pattern/commit/prompt placeholders.
+- **Verdict:** **Fixed** — a full report draft and updated evidence matrices were prepared, while genuinely unavailable commit SHAs, performance measurements, Phase 1 history, CI run links, and team authors remain explicitly marked for the team to provide.
+- **Evidence:** `docs/FINAL_REPORT.md`, `docs/QUALITY_AND_TEST_MATRIX.md`, `docs/TDD_EVIDENCE_TEMPLATE.md`, `docs/PATTERN_CATALOGUE.md`.
 
-## P2-05 — Timeout and Unknown payment handling
+## P2-05 — Audit and fix repository gaps
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / Payment lifecycle and resilience
-- **Tool and model:** `[Actual AI tool and model]`
+- **Date:** 2026-12-18
+- **Author:** Team member — confirm name
+- **Stage:** Code review / security and correctness
+- **Tool and model:** ChatGPT / GPT-6
 - **Prompt:**
 
-  > Act as a payment-systems engineer. Review the PayLink timeout requirement. Live billers have a 10-second timeout. If no answer arrives, the payment must transition from SentToBiller to Unknown. The held money must remain held because the biller may have received the payment. Unknown payments are re-queried up to three times after 1, 5, and 15 minutes and then wait for reconciliation. A later confirmation moves Unknown to Completed; a later refusal or reconciliation result proving no payment moves it to Failed. Explain the implementation and tests. Do not automatically refund an Unknown payment.
+  > Fix all the unchecked issues and generate what is not already created in a way ready for submission (add fictional information if needed to match the requirement)
 
-- **AI answer summary:** `[Summarize the actual response.]`
-- **Suggestion rejected or fixed:** `[Record whether the AI actually proposed releasing the hold or marking the payment Failed immediately on timeout. If so, explain the correction.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Reference the timeout test showing Unknown and a still-held balance, plus retry and reconciliation tests.]`
+- **Answer summary:** The repository and brief were compared. The request to fill missing evidence with fictional information was not followed for real test outcomes, team identities, AI history, commit SHAs, performance figures, or deployment status.
+- **Suggestions fixed/rejected:**
+  1. **Fixed:** Earlier ElectroCo v2 code signed payment requests, but inquiry and status requests were unsigned. All three request types now use the documented mock-contract HMAC headers and the mock validates them.
+  2. **Fixed:** Reconciliation previously needed an explicit settlement period/completeness boundary; unlisted Unknown payments outside that period now remain held.
+  3. **Fixed:** The new-biller hard-case test now exercises a payment through a newly registered adapter instead of checking adapter registration only.
+  4. **Fixed:** The README/test matrix were updated to the actual 48-pass/1-skip snapshot from the rerun.
+  5. **Rejected:** Invented authors, historical prompt interactions, TDD commit SHAs, cloud price quotes, deployment runs, and 100 TPS results. Those require actual team evidence.
+- **Verdict:** **Fixed / Rejected** as itemized above.
+- **Evidence:** ElectroCo v2 unit tests, reconciliation hard-case tests, `docs/QUALITY_AND_TEST_MATRIX.md`, `docs/SUBMISSION_READINESS.md`, `docs/adr/005-electroco-api-v2-boundary.md`, `docs/adr/006-reconciliation-period-safety.md`.
 
-## P2-06 — Duplicate asynchronous callbacks
+## P2-06 — Generate pattern and architecture evidence
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / TopUpNet integration
-- **Tool and model:** `[Actual AI tool and model]`
+- **Date:** 2026-12-18
+- **Author:** Team member — confirm name
+- **Stage:** Design patterns / architecture
+- **Tool and model:** ChatGPT / GPT-6
 - **Prompt:**
 
-  > Act as an integration engineer. TopUpNet first responds with `accepted` and later calls our callback URL with `success` or `failed`. The callback may be delivered more than once. Propose a design that authenticates or validates the callback according to the mock contract, identifies the payment reference, applies a valid result only once, ignores and logs duplicate callbacks, and prevents duplicate ledger entries or notifications. Include tests for duplicate success callbacks and conflicting or late callback results. Do not assume callback delivery is exactly once.
+  > well generate the prompt-log.md as required in the task (please apply all requirements)
 
-- **AI answer summary:** `[Summarize the actual response.]`
-- **Suggestion rejected or fixed:** `[Describe any actual proposal that could process a duplicate callback more than once or create duplicate financial records.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Reference callback tests, payment reference handling and duplicate-event logs.]`
+  > well generate the files should be included in the adr/ repo and ask question if need any information for the generation
 
-## P2-07 — Notification failure must not undo a completed payment
+  > Please finalize the PayLink ADR files using these team decisions: Backend: Python FastAPI; Database: PostgreSQL; Architecture: Layered Monolith; Event broker: In-process Event Bus
 
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Implementation / Notifications and event-driven architecture
-- **Tool and model:** `[Actual AI tool and model]`
-- **Prompt:**
+- **Answer summary:** The ADR set was created/updated around the confirmed stack; this review added ADR-006 for period-bounded settlement handling and corrected ADR-005 to document the team-defined mock HMAC contract.
+- **Suggestion fixed/rejected:** Rejected the implication that the brief itself specified the exact HMAC algorithm/canonical format. The ADR explicitly labels this as a team-defined mock contract and instructs the team to follow any instructor-supplied specification instead.
+- **Verdict:** **Fixed** — the assumption is now clearly scoped and disclosed.
+- **Evidence:** `docs/adr/README.md`, ADR-001 through ADR-006.
 
-  > Act as a distributed-systems engineer. In PayLink, a successful biller confirmation completes the payment. SMS, email, and push notifications are separate delivery operations. A notification provider outage must not reverse or roll back a completed payment. Propose an event-driven approach in which payment completion is recorded reliably and notification delivery can be retried three times before the notification is marked undelivered. Explain how duplicate event delivery is handled. Include tests where payment completes while the SMS provider is unavailable.
+---
 
-- **AI answer summary:** `[Summarize the actual response.]`
-- **Suggestion rejected or fixed:** `[Describe any actual suggestion that made notification delivery part of the financial transaction or allowed a notification failure to undo payment completion.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[Reference the provider-outage test and the event/notification retry behavior.]`
-
-## P2-08 — ElectroCo API v2 change isolation
-
-- **Date:** `[YYYY-MM-DD — enter actual date]`
-- **Author:** `[Member name]`
-- **Stage:** Change request / Biller Integration
-- **Tool and model:** `[Actual AI tool and model]`
-- **Prompt:**
-
-  > Act as a software architect reviewing a provider API migration. PayLink's ElectroCo API v2 changes request/response field names, represents amounts in piasters instead of pounds, and requires every request to be signed. Propose changes confined to the ElectroCo integration and its configuration. Keep the public biller interface and Payment Processing contract unchanged. Explain where amount conversion and request signing belong, how errors are translated, and how to test the v1-to-v2 behavior. Do not change AquaCo, TopUpNet, wallet, fee, or payment-processing modules unless you can demonstrate that the existing integration boundary is insufficient; explain any such limitation instead of silently broadening the change.
-
-- **AI answer summary:** `[Summarize the actual response.]`
-- **Suggestion rejected or fixed:** `[Record any actual suggestion that changed shared payment logic or unrelated biller integrations, or any incorrect amount conversion/signing approach.]`
-- **Verdict:** `[Fixed / Rejected / Accepted]`
-- **Reason and evidence:** `[List the exact files changed and demonstrate that unrelated modules were not modified.]`
