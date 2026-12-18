@@ -1,0 +1,92 @@
+name: PayLink CI/CD
+
+on:
+  push:
+    branches: [main, phase-2-development]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: paylink_test
+          POSTGRES_USER: paylink
+          POSTGRES_PASSWORD: paylink-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U paylink -d paylink_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://paylink:paylink-test-password@localhost:5432/paylink_test
+      DATABASE_URL: postgresql+psycopg://paylink:paylink-test-password@localhost:5432/paylink_test
+      ENVIRONMENT: test
+      REQUIRE_API_KEYS: "true"
+      ADMIN_API_KEY: ci-admin-test-key
+      SUPPORT_API_KEY: ci-support-test-key
+      CALLBACK_SHARED_SECRET: ci-callback-test-key
+      ELECTROCO_SIGNING_SECRET: ci-electroco-test-key
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Compile application and tests
+        run: python -m compileall -q app mock_billers tests
+
+      - name: Lint
+        run: ruff check app mock_billers tests --select E4,E7,E9,F
+
+      - name: Run tests with domain coverage
+        run: |
+          coverage run --source=app/domain,app/application/services -m pytest -q
+          coverage report -m --fail-under=70 --include='app/domain/*,app/application/services/*'
+
+      - name: Validate database migrations
+        run: alembic upgrade head
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start local deployment stack
+        run: POSTGRES_HOST_PORT=5433 docker compose up -d
+
+      - name: Smoke test deployed API and mock biller
+        run: python scripts/smoke_test.py --base-url http://localhost:8000
+
+      - name: Show container logs on failure
+        if: failure()
+        run: POSTGRES_HOST_PORT=5433 docker compose logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: POSTGRES_HOST_PORT=5433 docker compose down -v
+
+  deploy-local-on-main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: quality-and-tests
+    runs-on: self-hosted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Deploy locally with health check and rollback
+        run: bash scripts/deploy-local.sh
